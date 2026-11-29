@@ -1,5 +1,7 @@
 # Network PCAP Analyzer
 
+[![CI](https://github.com/rumaiiis/network-pcap-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/network-pcap-analyzer/actions/workflows/ci.yml)
+
 A command-line network packet capture (PCAP) analysis tool built for security analysts. Parses PCAP files and synthetic JSON captures to extract DNS queries, HTTP requests, TLS handshake details, detect C2 beaconing patterns, identify data exfiltration indicators, and produce timeline-based analysis with dark-themed HTML reports.
 
 ## Architecture
