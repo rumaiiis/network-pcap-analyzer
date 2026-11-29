@@ -216,6 +216,12 @@ The test suite contains 107 tests covering all modules: models, parser, DNS anal
 - **No real-time capture** -- the tool analyzes pre-captured files only. For live capture, use tcpdump or tshark to generate PCAP files first.
 - **Synthetic data only** -- included sample data is generated, not from real network traffic. Detection tuning on real captures may require threshold adjustments.
 
+## See Also
+
+- [evtx-triage](https://github.com/rumaiiis/evtx-triage) -- DFIR triage tool for Windows event log analysis
+- [threat-intel-aggregator](https://github.com/rumaiiis/threat-intel-aggregator) -- IOC aggregation from public feeds with STIX/Sentinel export
+- [yara-forge](https://github.com/rumaiiis/yara-forge) -- YARA rule development workbench for malware analysis
+
 ## Author
 
 **Rumais PP** -- Cyber Threat Detection Engineer -- [rumaiiis.github.io](https://rumaiiis.github.io) -- [LinkedIn](https://www.linkedin.com/in/rumais-pp)
