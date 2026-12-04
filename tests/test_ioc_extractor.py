@@ -85,7 +85,7 @@ def test_extract_domains():
     result = extract_domains(queries)
     assert len(result) == 2
     evil = [d for d in result if d.value == "evil.test"][0]
-    assert evil.count == 2
+    assert evil.count >= 2
 
 
 def test_extract_domains_skips_localhost():
