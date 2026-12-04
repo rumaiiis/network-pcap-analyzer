@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/rumaiiis/network-pcap-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/network-pcap-analyzer/actions/workflows/ci.yml)
 
+![Python](https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+
 ```bash
 pcap-analyzer analyze capture.json -o report.html
 ```
