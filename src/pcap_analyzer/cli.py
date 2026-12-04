@@ -358,11 +358,14 @@ def build_parser() -> argparse.ArgumentParser:
         description="Network PCAP analysis tool for security analysts",
         epilog=(
             "examples:\n"
-            "  pcap-analyzer analyze capture.json -o report.html\n"
-            "  pcap-analyzer dns capture.json\n"
+            "  pcap-analyzer generate -o samples/demo.json             Generate synthetic capture\n"
+            "  pcap-analyzer analyze capture.json -o report.html       Full analysis with report\n"
+            "  pcap-analyzer dns capture.json                          DNS traffic analysis\n"
+            "  pcap-analyzer http capture.json                         HTTP indicator detection\n"
+            "  pcap-analyzer tls capture.json                          TLS version and cert checks\n"
             "  pcap-analyzer beacon capture.json --jitter-threshold 0.1\n"
-            "  pcap-analyzer exfil capture.json --threshold 5000000\n"
-            "  pcap-analyzer generate -o samples/demo.json\n"
+            "  pcap-analyzer beacon capture.json --min-connections 10  Raise beacon threshold\n"
+            "  pcap-analyzer exfil capture.json --threshold 5000000    Lower exfil byte threshold\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
