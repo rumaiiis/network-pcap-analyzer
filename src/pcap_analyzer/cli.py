@@ -25,6 +25,9 @@ from pcap_analyzer.reporter import generate_html_report
 from pcap_analyzer.sample_data import save_synthetic_capture
 from pcap_analyzer.timeline import build_timeline, format_timestamp, timeline_summary
 from pcap_analyzer.tls_analyzer import analyze_tls, extract_tls_handshakes
+from pcap_analyzer.geo_mapper import country_summary, lookup_many
+from pcap_analyzer.protocol_anomaly import anomaly_summary, detect_anomalies
+from pcap_analyzer.session_recon import reconstruct_sessions, session_summary
 
 
 def _load_data(filepath: str) -> tuple:
@@ -344,6 +347,87 @@ def cmd_report(args: argparse.Namespace) -> None:
     print(f"HTML report generated: {output}")
 
 
+def cmd_geo(args: argparse.Namespace) -> None:
+    """Map IPs to geographic locations."""
+    packets, _, _, _ = _load_data(args.file)
+
+    all_ips = set()
+    for pkt in packets:
+        all_ips.add(pkt.src_ip)
+        all_ips.add(pkt.dst_ip)
+
+    geos = lookup_many(list(all_ips))
+    countries = country_summary(geos)
+
+    print(f"=== GeoIP Analysis ===")
+    print(f"Unique IPs: {len(all_ips)}")
+    print()
+    print("Country distribution:")
+    for country, count in countries.items():
+        print(f"  {count:>4}  {country}")
+    print()
+
+    if args.verbose:
+        print("IP details:")
+        for ip, geo in sorted(geos.items()):
+            print(f"  {ip:20s} {geo.country_code} {geo.city:15s} {geo.org}")
+
+
+def cmd_anomalies(args: argparse.Namespace) -> None:
+    """Detect protocol anomalies."""
+    packets, _, _, _ = _load_data(args.file)
+    anomalies = detect_anomalies(packets)
+    summary = anomaly_summary(anomalies)
+
+    print(f"=== Protocol Anomaly Detection ===")
+    print(f"Total anomalies: {summary['total_anomalies']}")
+    print(f"Risk score: {summary['total_score']:.1f}")
+    print(f"High: {summary['high']} | Medium: {summary['medium']} | Low: {summary['low']}")
+    print()
+
+    for a in anomalies:
+        print(f"[{a.severity.value.upper()}] {a.anomaly_type}")
+        print(f"  {a.src_ip} -> {a.dst_ip}:{a.dst_port} ({a.protocol.value})")
+        print(f"  {a.description}")
+        print(f"  Packets: {a.packet_count} | Score: {a.score}")
+        print()
+
+
+def cmd_sessions(args: argparse.Namespace) -> None:
+    """Reconstruct TCP sessions."""
+    packets, _, _, _ = _load_data(args.file)
+    sessions = reconstruct_sessions(packets)
+    summary = session_summary(sessions)
+
+    print(f"=== TCP Session Reconstruction ===")
+    print(f"Total sessions: {summary['total']}")
+    print(f"By state: {summary['by_state']}")
+    print(f"Total bytes: {summary['total_bytes']:,}")
+    print(f"Avg duration: {summary['avg_duration']:.2f}s")
+    print()
+
+    print("Top services:")
+    for svc, count in list(summary["by_service"].items())[:10]:
+        print(f"  {count:>4}  {svc}")
+    print()
+
+    if args.verbose:
+        print("Session details:")
+        for s in sessions[:20]:
+            state_icon = {
+                "completed": "+", "open": "~", "reset": "!", "partial": "?"
+            }.get(s.state, "?")
+            print(
+                f"  [{state_icon}] {s.src_ip}:{s.src_port} -> "
+                f"{s.dst_ip}:{s.dst_port} ({s.service_guess})"
+            )
+            print(
+                f"      Packets: {s.total_packets} | "
+                f"Bytes: {s.total_bytes:,} | "
+                f"Duration: {s.duration:.2f}s"
+            )
+
+
 def cmd_generate(args: argparse.Namespace) -> None:
     """Generate synthetic sample data."""
     output = args.output or "samples/synthetic_capture.json"
@@ -428,6 +512,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output HTML file path (default: report.html)",
     )
     p_report.set_defaults(func=cmd_report)
+
+    # geo
+    p_geo = subparsers.add_parser("geo", help="Map IPs to geographic locations")
+    p_geo.add_argument("file", help="Path to PCAP or JSON capture file")
+    p_geo.add_argument("-v", "--verbose", action="store_true", help="Show per-IP details")
+    p_geo.set_defaults(func=cmd_geo)
+
+    # anomalies
+    p_anomalies = subparsers.add_parser("anomalies", help="Detect protocol anomalies")
+    p_anomalies.add_argument("file", help="Path to PCAP or JSON capture file")
+    p_anomalies.set_defaults(func=cmd_anomalies)
+
+    # sessions
+    p_sessions = subparsers.add_parser("sessions", help="Reconstruct TCP sessions")
+    p_sessions.add_argument("file", help="Path to PCAP or JSON capture file")
+    p_sessions.add_argument("-v", "--verbose", action="store_true", help="Show session details")
+    p_sessions.set_defaults(func=cmd_sessions)
 
     # generate (hidden utility)
     p_generate = subparsers.add_parser(
