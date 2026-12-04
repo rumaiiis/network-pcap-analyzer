@@ -44,6 +44,38 @@ Catches attack tool user agents (sqlmap, nikto, gobuster, PowerShell downloaders
 
 Flags SSL 3.0 / TLS 1.0 / 1.1, self-signed certificates (common in C2 infra), and SNI-to-IP mismatches.
 
+## Sample output
+
+```text
+$ pcap-analyzer analyze samples/synthetic_capture.json -o report.html
+
+[*] Loaded 4,218 packets from synthetic_capture.json
+[*] Time range: 2024-11-20 08:14:22 -- 2024-11-20 09:47:55
+
+Protocol summary:
+  TCP    3,102 (73.5%)
+  UDP      891 (21.1%)
+  DNS      198 (4.7%)
+  ICMP      27 (0.6%)
+
+[!] BEACON DETECTED: 198.51.100.10 -> 203.0.113.50:443
+    Connections: 58 | Interval: 60.1s | Jitter: 0.031 | Confidence: 94.7%
+
+[!] DNS TUNNELING SUSPECTED: data.exfil-c2.test
+    Queries: 142 | Avg entropy: 4.21 | Max label length: 48
+
+[!] EXFILTRATION: 10.0.0.15 -> 203.0.113.80:443
+    Volume: 24.8 MB outbound | Duration: 18 min
+
+[!] HTTP INDICATOR: sqlmap/1.7 user-agent from 198.51.100.22
+    Paths: /search?q=1' OR 1=1--, /admin/.env, /wp-login.php
+
+[!] TLS: Self-signed certificate on 203.0.113.50:443 (CN=localhost)
+
+Findings: 2 critical, 3 high, 4 medium
+HTML report saved to report.html with flow timeline, protocol breakdown, and beacon analysis.
+```
+
 ## Usage
 
 ```bash
