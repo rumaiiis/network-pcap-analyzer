@@ -76,11 +76,11 @@ def test_extract_ips_counts():
 def test_extract_domains():
     queries = [
         DNSQuery(query_name="evil.test.", src_ip="192.168.1.10",
-                 dst_ip="198.51.100.53", query_type="A", timestamp=1000.0),
+                 query_type="A", timestamp=1000.0),
         DNSQuery(query_name="evil.test.", src_ip="192.168.1.10",
-                 dst_ip="198.51.100.53", query_type="A", timestamp=2000.0),
+                 query_type="A", timestamp=2000.0),
         DNSQuery(query_name="c2.bad.test.", src_ip="192.168.1.10",
-                 dst_ip="198.51.100.53", query_type="A", timestamp=3000.0),
+                 query_type="A", timestamp=3000.0),
     ]
     result = extract_domains(queries)
     assert len(result) == 2
@@ -91,7 +91,7 @@ def test_extract_domains():
 def test_extract_domains_skips_localhost():
     queries = [
         DNSQuery(query_name="localhost", src_ip="127.0.0.1",
-                 dst_ip="127.0.0.1", query_type="A", timestamp=1000.0),
+                 query_type="A", timestamp=1000.0),
     ]
     result = extract_domains(queries)
     assert len(result) == 0
@@ -105,7 +105,7 @@ def test_extract_from_payloads_urls():
 
 
 def test_extract_from_payloads_hashes():
-    sha256 = "a" * 64
+    sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     payload = f"hash={sha256}".encode()
     packets = [_make_packet(payload=payload)]
     _, _, hashes = extract_from_payloads(packets)

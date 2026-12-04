@@ -36,7 +36,7 @@ def test_assess_beacons_high_confidence():
     beacon = BeaconResult(
         src_ip="192.168.1.10", dst_ip="198.51.100.1",
         dst_port=443, is_beacon=True, confidence=0.95,
-        mean_interval=60.0, jitter_ratio=0.02,
+        mean_interval=60.0, std_dev=1.2, jitter_ratio=0.02,
         connection_count=100,
     )
     s = _make_summary(beacons=[beacon])
@@ -49,7 +49,7 @@ def test_assess_beacons_medium_confidence():
     beacon = BeaconResult(
         src_ip="192.168.1.10", dst_ip="198.51.100.2",
         dst_port=8080, is_beacon=True, confidence=0.6,
-        mean_interval=120.0, jitter_ratio=0.1,
+        mean_interval=120.0, std_dev=12.0, jitter_ratio=0.1,
         connection_count=50,
     )
     s = _make_summary(beacons=[beacon])
@@ -59,10 +59,11 @@ def test_assess_beacons_medium_confidence():
 
 def test_assess_exfil():
     indicator = ExfilIndicator(
+        indicator_type="large_upload",
         description="Large upload to external host",
         severity=Severity.HIGH,
         src_ip="192.168.1.10", dst_ip="198.51.100.5",
-        bytes_transferred=50_000_000,
+        total_bytes=50_000_000,
     )
     s = _make_summary(exfil=[indicator])
     verdicts = _assess_exfil(s)
@@ -82,13 +83,14 @@ def test_assess_threats_critical():
     beacon = BeaconResult(
         src_ip="192.168.1.10", dst_ip="198.51.100.1",
         dst_port=443, is_beacon=True, confidence=0.95,
-        mean_interval=60.0, jitter_ratio=0.01,
+        mean_interval=60.0, std_dev=0.6, jitter_ratio=0.01,
         connection_count=200,
     )
     exfil = ExfilIndicator(
+        indicator_type="large_upload",
         description="Data exfil", severity=Severity.CRITICAL,
         src_ip="192.168.1.10", dst_ip="198.51.100.1",
-        bytes_transferred=100_000_000,
+        total_bytes=100_000_000,
     )
     s = _make_summary(beacons=[beacon], exfil=[exfil])
     assessment = assess_threats(s)
@@ -100,7 +102,7 @@ def test_assess_threats_recommendations():
     beacon = BeaconResult(
         src_ip="192.168.1.10", dst_ip="198.51.100.1",
         dst_port=443, is_beacon=True, confidence=0.95,
-        mean_interval=60.0, jitter_ratio=0.01,
+        mean_interval=60.0, std_dev=0.6, jitter_ratio=0.01,
         connection_count=100,
     )
     s = _make_summary(beacons=[beacon])
