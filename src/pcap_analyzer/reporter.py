@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,6 +15,135 @@ from pcap_analyzer.models import (
     TimelineEvent,
 )
 from pcap_analyzer.timeline import format_timestamp
+
+
+_PROTO_COLORS = {
+    "DNS": "#3b82f6",
+    "HTTP": "#22c55e",
+    "TLS": "#a855f7",
+    "TCP": "#f59e0b",
+    "UDP": "#06b6d4",
+    "ICMP": "#ec4899",
+}
+
+
+def _build_proto_donut_svg(data: dict[str, int], size: int = 190) -> str:
+    """Build a protocol distribution donut chart."""
+    total = sum(data.values())
+    if total == 0:
+        return ""
+    cx, cy, r = size // 2, size // 2, size // 2 - 18
+    circumference = 2 * math.pi * r
+    offset = 0
+    slices, legend = [], []
+    fallback = ["#84cc16", "#f97316", "#14b8a6", "#e879f9"]
+    for i, (proto, count) in enumerate(sorted(data.items(), key=lambda x: -x[1])):
+        pct = count / total
+        dash = pct * circumference
+        color = _PROTO_COLORS.get(proto, fallback[i % len(fallback)])
+        slices.append(
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" '
+            f'stroke="{color}" stroke-width="30" '
+            f'stroke-dasharray="{dash:.1f} {circumference - dash:.1f}" '
+            f'stroke-dashoffset="{-offset:.1f}" '
+            f'transform="rotate(-90 {cx} {cy})"/>'
+        )
+        offset += dash
+        legend.append(
+            f'<text x="{size + 10}" y="{26 + len(legend) * 20}" fill="{color}" '
+            f'font-size="12" font-family="monospace">'
+            f'● {proto} ({count}, {pct*100:.0f}%)</text>'
+        )
+    return (
+        f'<svg width="{size + 180}" height="{max(size, 26 + len(legend) * 20)}" '
+        f'xmlns="http://www.w3.org/2000/svg">'
+        f'<circle cx="{cx}" cy="{cy}" r="{r - 15}" fill="#0f172a"/>'
+        + "".join(slices)
+        + f'<text x="{cx}" y="{cy + 6}" fill="#f1f5f9" font-size="18" '
+        f'text-anchor="middle" font-family="monospace" font-weight="bold">'
+        f'{total:,}</text>'
+        + "".join(legend) + "</svg>"
+    )
+
+
+def _build_dns_top_queries_svg(dns_queries: list, width: int = 500, top_n: int = 10) -> str:
+    """Build a horizontal bar chart of top DNS queries."""
+    if not dns_queries:
+        return ""
+    domain_counts: Counter[str] = Counter()
+    for q in dns_queries:
+        domain_counts[q.query_name] += 1
+    top = domain_counts.most_common(top_n)
+    if not top:
+        return ""
+
+    bar_h = 24
+    gap = 5
+    label_w = 200
+    chart_w = width - label_w - 50
+    total_h = len(top) * (bar_h + gap) + gap
+    max_val = top[0][1] or 1
+
+    lines = [f'<svg width="{width}" height="{total_h}" xmlns="http://www.w3.org/2000/svg">']
+    y = gap
+    for domain, count in top:
+        bar_w = int((count / max_val) * chart_w)
+        display = domain[:28] if len(domain) > 28 else domain
+        lines.append(
+            f'<text x="{label_w - 6}" y="{y + bar_h - 8}" fill="#94a3b8" '
+            f'font-size="11" text-anchor="end" font-family="monospace">'
+            f'{_escape_html(display)}</text>'
+            f'<rect x="{label_w}" y="{y}" width="{bar_w}" height="{bar_h - 3}" '
+            f'rx="3" fill="#3b82f6" opacity="0.8"/>'
+            f'<text x="{label_w + bar_w + 6}" y="{y + bar_h - 8}" fill="#eee" '
+            f'font-size="11" font-family="monospace">{count}</text>'
+        )
+        y += bar_h + gap
+    lines.append("</svg>")
+    return "\n".join(lines)
+
+
+def _build_traffic_timeline_svg(timeline: list[TimelineEvent], width: int = 700) -> str:
+    """Build a mini traffic volume timeline as SVG area chart."""
+    if not timeline or len(timeline) < 2:
+        return ""
+    t_min = timeline[0].timestamp.timestamp()
+    t_max = timeline[-1].timestamp.timestamp()
+    span = t_max - t_min or 1
+
+    n_buckets = 60
+    bucket_size = span / n_buckets
+    buckets = [0] * n_buckets
+    for evt in timeline:
+        idx = min(int((evt.timestamp.timestamp() - t_min) / bucket_size), n_buckets - 1)
+        buckets[idx] += 1
+
+    h = 80
+    pad_x = 40
+    chart_w = width - pad_x * 2
+    max_b = max(buckets) or 1
+
+    points = []
+    for i, count in enumerate(buckets):
+        x = pad_x + (i / (n_buckets - 1)) * chart_w
+        y = h - 10 - ((count / max_b) * (h - 20))
+        points.append(f"{x:.0f},{y:.0f}")
+
+    poly_points = f"{pad_x},{h - 10} " + " ".join(points) + f" {width - pad_x},{h - 10}"
+
+    return (
+        f'<svg width="{width}" height="{h}" xmlns="http://www.w3.org/2000/svg">'
+        f'<line x1="{pad_x}" y1="{h - 10}" x2="{width - pad_x}" y2="{h - 10}" '
+        f'stroke="#334155" stroke-width="1"/>'
+        f'<polygon points="{poly_points}" fill="#3b82f6" opacity="0.3"/>'
+        f'<polyline points="{" ".join(points)}" fill="none" stroke="#3b82f6" stroke-width="2"/>'
+        f'<text x="{pad_x}" y="{h}" fill="#64748b" font-size="9" font-family="monospace">'
+        f'{format_timestamp(timeline[0].timestamp)}</text>'
+        f'<text x="{width - pad_x}" y="{h}" fill="#64748b" font-size="9" '
+        f'text-anchor="end" font-family="monospace">'
+        f'{format_timestamp(timeline[-1].timestamp)}</text>'
+        f'</svg>'
+    )
 
 
 def _severity_color(severity: Severity) -> str:
@@ -311,6 +442,9 @@ def _render_connection_summary(summary: AnalysisSummary) -> str:
 
     <div class="section">
         <h2>Protocol Distribution</h2>
+        <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin-bottom:16px;">
+          {_build_proto_donut_svg(summary.protocol_distribution)}
+        </div>
         <table>
             <thead><tr><th>Protocol</th><th>Packet Count</th></tr></thead>
             <tbody>{proto_items}</tbody>
@@ -575,8 +709,20 @@ def generate_html_report(
     </div>
 
     {_render_connection_summary(summary)}
+
+    <div class="section">
+        <h2>Traffic Volume</h2>
+        {_build_traffic_timeline_svg(summary.timeline)}
+    </div>
+
     {_render_beacon_section(summary)}
     {_render_exfil_section(summary)}
+
+    <div class="section">
+        <h2>Top DNS Queries</h2>
+        {_build_dns_top_queries_svg(summary.dns_queries)}
+    </div>
+
     {_render_dns_section(summary)}
     {_render_http_section(summary)}
     {_render_tls_section(summary)}
