@@ -26,8 +26,10 @@ from pcap_analyzer.sample_data import save_synthetic_capture
 from pcap_analyzer.timeline import build_timeline, format_timestamp, timeline_summary
 from pcap_analyzer.tls_analyzer import analyze_tls, extract_tls_handshakes
 from pcap_analyzer.geo_mapper import country_summary, lookup_many
+from pcap_analyzer.ioc_extractor import extract_all, format_ioc_report
 from pcap_analyzer.protocol_anomaly import anomaly_summary, detect_anomalies
 from pcap_analyzer.session_recon import reconstruct_sessions, session_summary
+from pcap_analyzer.threat_scorer import assess_threats, format_assessment
 
 
 def _load_data(filepath: str) -> tuple:
@@ -428,6 +430,31 @@ def cmd_sessions(args: argparse.Namespace) -> None:
             )
 
 
+def cmd_iocs(args: argparse.Namespace) -> None:
+    """Extract IOCs from capture data."""
+    packets, dns_raw, http_raw, tls_raw = _load_data(args.file)
+    summary = _build_summary(packets, dns_raw, http_raw, tls_raw)
+    report = extract_all(summary, packets, include_private=args.include_private)
+    print(format_ioc_report(report))
+
+    if args.output:
+        import json
+        ioc_data = [
+            {"type": ioc.ioc_type, "value": ioc.value, "count": ioc.count}
+            for ioc in report.all_iocs
+        ]
+        Path(args.output).write_text(json.dumps(ioc_data, indent=2), encoding="utf-8")
+        print(f"\nIOCs exported to: {args.output}")
+
+
+def cmd_threats(args: argparse.Namespace) -> None:
+    """Run aggregated threat assessment."""
+    packets, dns_raw, http_raw, tls_raw = _load_data(args.file)
+    summary = _build_summary(packets, dns_raw, http_raw, tls_raw)
+    assessment = assess_threats(summary)
+    print(format_assessment(assessment))
+
+
 def cmd_generate(args: argparse.Namespace) -> None:
     """Generate synthetic sample data."""
     output = args.output or "samples/synthetic_capture.json"
@@ -529,6 +556,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_sessions.add_argument("file", help="Path to PCAP or JSON capture file")
     p_sessions.add_argument("-v", "--verbose", action="store_true", help="Show session details")
     p_sessions.set_defaults(func=cmd_sessions)
+
+    # iocs
+    p_iocs = subparsers.add_parser("iocs", help="Extract IOCs from capture")
+    p_iocs.add_argument("file", help="Path to PCAP or JSON capture file")
+    p_iocs.add_argument("-o", "--output", help="Export IOCs to JSON file")
+    p_iocs.add_argument("--include-private", action="store_true", help="Include private/RFC1918 IPs")
+    p_iocs.set_defaults(func=cmd_iocs)
+
+    # threats
+    p_threats = subparsers.add_parser("threats", help="Run aggregated threat assessment")
+    p_threats.add_argument("file", help="Path to PCAP or JSON capture file")
+    p_threats.set_defaults(func=cmd_threats)
 
     # generate (hidden utility)
     p_generate = subparsers.add_parser(
