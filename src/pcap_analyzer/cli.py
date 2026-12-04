@@ -356,6 +356,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pcap-analyzer",
         description="Network PCAP analysis tool for security analysts",
+        epilog=(
+            "examples:\n"
+            "  pcap-analyzer analyze capture.json -o report.html\n"
+            "  pcap-analyzer dns capture.json\n"
+            "  pcap-analyzer beacon capture.json --jitter-threshold 0.1\n"
+            "  pcap-analyzer exfil capture.json --threshold 5000000\n"
+            "  pcap-analyzer generate -o samples/demo.json\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--version",
