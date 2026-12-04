@@ -131,6 +131,10 @@ python -m pytest tests/ -v
 - [threat-intel-aggregator](https://github.com/rumaiiis/threat-intel-aggregator) -- IOC feed aggregation with STIX/Sentinel export
 - [yara-forge](https://github.com/rumaiiis/yara-forge) -- YARA rule development workbench
 
+## Author
+
+**Rumais PP** -- Detection Engineer -- [rumaiiis.github.io](https://rumaiiis.github.io) -- [LinkedIn](https://www.linkedin.com/in/rumais-pp)
+
 ## License
 
 MIT
