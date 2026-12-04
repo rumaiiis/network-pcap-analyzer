@@ -107,15 +107,17 @@ def _build_traffic_timeline_svg(timeline: list[TimelineEvent], width: int = 700)
     """Build a mini traffic volume timeline as SVG area chart."""
     if not timeline or len(timeline) < 2:
         return ""
-    t_min = timeline[0].timestamp.timestamp()
-    t_max = timeline[-1].timestamp.timestamp()
+    def _ts(t):
+        return t.timestamp() if hasattr(t, 'timestamp') and callable(t.timestamp) else float(t)
+    t_min = _ts(timeline[0].timestamp)
+    t_max = _ts(timeline[-1].timestamp)
     span = t_max - t_min or 1
 
     n_buckets = 60
     bucket_size = span / n_buckets
     buckets = [0] * n_buckets
     for evt in timeline:
-        idx = min(int((evt.timestamp.timestamp() - t_min) / bucket_size), n_buckets - 1)
+        idx = min(int((_ts(evt.timestamp) - t_min) / bucket_size), n_buckets - 1)
         buckets[idx] += 1
 
     h = 80
