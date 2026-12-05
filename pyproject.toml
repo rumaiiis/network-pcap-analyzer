@@ -28,6 +28,12 @@ classifiers = [
 scapy = ["scapy>=2.5.0"]
 dev = ["pytest>=7.0", "pytest-cov>=4.0"]
 
+[project.urls]
+Homepage = "https://github.com/rumaiiis/network-pcap-analyzer"
+Repository = "https://github.com/rumaiiis/network-pcap-analyzer"
+Documentation = "https://rumaiiis.github.io/network-pcap-analyzer"
+Issues = "https://github.com/rumaiiis/network-pcap-analyzer/issues"
+
 [project.scripts]
 pcap-analyzer = "pcap_analyzer.cli:main"
 
